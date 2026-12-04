@@ -8,10 +8,10 @@ Sistema web de gestão para lava-jato: abertura de atendimentos, pátio de lavag
 
 | Pátio | Nova lavagem |
 | --- | --- |
-| ![Pátio com as lavagens aguardando, em andamento e prontas](docs/screenshots/patio.png) | ![Abertura de uma nova lavagem em três etapas](docs/screenshots/dashboard.png
-) |
+| ![Pátio com as lavagens aguardando, em andamento e prontas](docs/screenshots/patio.png) | ![Abertura de uma nova lavagem em três etapas](docs/screenshots/nova-lavagem.png) |
 
-![Dashboard operacional com faturamento, recebido e a receber](docs/screenshots/nova-lavagem.png)
+![Dashboard operacional com faturamento, recebido e a receber](docs/screenshots/dashboard.png)
+
 
 ## Funcionalidades
 
