@@ -1,75 +1,130 @@
-# API (autenticação e administração)
+# API do Sistema Lava-Jato
 
-ASP.NET Core Identity + EF Core + PostgreSQL 17. Implementa login, sessões, cargos, dispositivos e funcionários; operação financeira, pátio e cadastros do frontend ainda usam dados demonstrativos. Não há cadastro público nem bootstrap HTTP.
+API em **ASP.NET Core (.NET 10)** com Identity, Entity Framework Core e PostgreSQL 17. Ela cuida de login, sessões, cargos, funcionários e aprovação de dispositivos.
+
+Pátio, lavagens, cadastros operacionais e financeiro do frontend ainda usam dados de demonstração e não passam por esta API. Não existe cadastro público: as contas são criadas pelo administrador.
+
+## Sumário
+
+- [Executar localmente](#executar-localmente)
+- [Configuração](#configuração)
+- [Autenticação e dispositivos](#autenticação-e-dispositivos)
+- [Segurança](#segurança)
+- [Publicação em produção](#publicação-em-produção)
+- [Manutenção](#manutenção)
 
 ## Executar localmente
 
-Na raiz do projeto, use o SDK .NET 10.0.403 e os scripts locais:
+Requisitos: SDK .NET 10.0.403, Node.js 24.x e Docker com Compose. Na raiz do projeto:
 
 ```sh
-node scripts/configure-local.mjs
-docker compose -f compose.auth.yml up -d
-node scripts/api.mjs migrate
-node scripts/api.mjs bootstrap
-node scripts/api.mjs serve
+node scripts/configure-local.mjs                 # gera configuração e credenciais em .local/
+docker compose -f compose.auth.yml up -d db      # sobe o PostgreSQL
+node scripts/api.mjs migrate                     # aplica as migrations
+node scripts/api.mjs bootstrap                   # cria o administrador inicial (só na primeira vez)
+node scripts/api.mjs serve                       # inicia a API
 ```
 
-`configure-local` gera configuração e credenciais aleatórias privadas em `.local/`. O script `api.mjs` carrega esses arquivos como dotenv, sem shell. **Não use `source .local/*.env`: connection strings contêm `;`.** O comando `bootstrap` lê `Bootstrap__Email`, `Bootstrap__Name` e `Bootstrap__Password`; a API normal não lê o arquivo de bootstrap. Credenciais iniciais ficam em `.local/acesso-inicial.txt`, nunca neste README. A senha precisa ter 7 a 128 caracteres, maiúscula, minúscula, número e símbolo.
+| Item | Valor |
+| --- | --- |
+| API | `http://localhost:5080` |
+| PostgreSQL | `127.0.0.1:55432` (somente local) |
+| Credenciais do administrador | `.local/acesso-inicial.txt` |
 
-A API escuta `http://localhost:5080` no ambiente Development fornecido pela configuração local. PostgreSQL escuta apenas `127.0.0.1:55432`. Por padrão, migrations são explícitas: iniciar o servidor não cria nem modifica o schema. `migrate` aplica as migrations oficiais geradas pelo EF; não usa `EnsureCreated`. A hospedagem pode habilitar a inicialização controlada descrita abaixo.
+Observações:
 
-## Configuração e durabilidade
+- A pasta `.local/` é privada e ignorada pelo Git. Nunca versione credenciais.
+- `bootstrap` cria um único administrador, com senha temporária obrigatória a trocar, e recusa uma segunda execução. Ele lê `Bootstrap__Email`, `Bootstrap__Name` e `Bootstrap__Password`.
+- Não use `source .local/*.env`: as connection strings contêm `;`. O script `api.mjs` carrega os arquivos sem passar pelo shell.
+- Se o SDK .NET não estiver no `PATH`, informe o executável em `LAVA_DOTNET`.
+- Iniciar o servidor não altera o schema. As migrations são aplicadas por `migrate`, com as migrations oficiais do EF (sem `EnsureCreated`).
 
-- `ConnectionStrings__DefaultConnection`: conexão PostgreSQL, obrigatória.
-- `DataProtection__Provider`: `FileSystem` por padrão, ou `Postgres` para hospedagem com disco efêmero.
-- `DataProtection__KeysPath`: diretório durável e privado, obrigatório no modo `FileSystem`. Proteja com permissões `0700` e acesso apenas ao usuário da API. Não remova ao reiniciar; a perda das chaves invalida os cookies existentes.
-- `DataProtection__CertificateBase64` e `DataProtection__CertificatePassword`: PFX RSA com chave privada e sua senha, necessários no modo `Postgres`. O framework oficial persiste o XML na tabela `DataProtectionKeys`, criptografado com o certificado. Chave privada carregada com `EphemeralKeySet`; não grava keyring/certificado no disco. Certificado ausente, inválido ou sem chave privada impede inicialização. Guarde banco, certificado e senha com cópias protegidas.
-- `ASPNETCORE_ENVIRONMENT=Development`: permite cookies sem Secure somente para HTTP de desenvolvimento. Em produção, HTTPS é obrigatório; somente GET `/api/health` aceita HTTP para a sonda interna e retorna status mínimo.
-- `ASPNETCORE_URLS`: endereço de escuta, localmente configurado para loopback.
-- `ForwardedHeaders__Enabled=true`: habilita leitura de `X-Forwarded-For`/`X-Forwarded-Proto` antes da verificação HTTPS, somente de `ForwardedHeaders__KnownProxies__0` (IP) ou `ForwardedHeaders__KnownNetworks__0` (CIDR) explicitamente configurados, além dos padrões locais do ASP.NET Core. Ambos os headers precisam ter a mesma quantidade de valores. `ForwardedHeaders__ForwardLimit` aceita 1–5, padrão 1. IPs de saída do provedor não comprovam os endereços de entrada. Listas vazias, CIDR irrestrito e a opção global `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` são recusados.
-- `Deployment__InitializeDatabase=true`: opt-in para aplicar migrations ao iniciar e criar o primeiro administrador, com as mesmas validações e lock transacional do comando `bootstrap`. Banco sem administrador exige `Bootstrap__Email`, `Bootstrap__Name` e `Bootstrap__Password`; banco que já tem administrador não precisa mais desses segredos e não sofre alteração de senha, conta ou aprovação inicial. Sem o flag, o servidor não migra nem cria conta.
-- `ConnectionStrings__DefaultConnection` pode definir `Search Path=lava_jato` para instalação nova em schema privado. Identity, chaves e `__EFMigrationsHistory` respeitam o Search Path; não há alteração do schema padrão no modelo existente. Crie o schema com permissões restritas antes das migrations.
+## Configuração
 
-O [guia Render/Supabase](../docs/deployment/render-supabase.md) detalha os pré-requisitos de publicação, schema privado e desativação da Data API Supabase. Os arquivos de chave de desenvolvimento usam a proteção de acesso do sistema de arquivos, sem certificado de criptografia em repouso. 
+| Variável | Descrição |
+| --- | --- |
+| `ConnectionStrings__DefaultConnection` | Conexão PostgreSQL. Obrigatória. Aceita `Search Path=lava_jato` para usar um schema privado. |
+| `ASPNETCORE_ENVIRONMENT` | `Development` permite cookies sem `Secure` apenas em HTTP local. Em produção, HTTPS é obrigatório. |
+| `ASPNETCORE_URLS` | Endereço de escuta. Localmente fica em loopback. |
+| `DataProtection__Provider` | `FileSystem` (padrão) ou `Postgres`, indicado para hospedagem com disco efêmero. |
+| `DataProtection__KeysPath` | Diretório privado e durável das chaves, obrigatório no modo `FileSystem`. |
+| `DataProtection__CertificateBase64` | Certificado PFX (RSA, com chave privada) em base64. Obrigatório no modo `Postgres`. |
+| `DataProtection__CertificatePassword` | Senha do certificado PFX. |
+| `ForwardedHeaders__Enabled` | Habilita `X-Forwarded-For` e `X-Forwarded-Proto` de proxies confiáveis. |
+| `ForwardedHeaders__KnownProxies__0` / `ForwardedHeaders__KnownNetworks__0` | IP ou CIDR do proxy confiável. |
+| `ForwardedHeaders__ForwardLimit` | De 1 a 5. Padrão 1. |
+| `Deployment__InitializeDatabase` | Com `true`, aplica as migrations ao iniciar e cria o primeiro administrador. |
 
-Quando `wwwroot/index.html` existe no artefato publicado, a API serve o build React e suas rotas de navegação na mesma origem. URLs `/api` e arquivos ausentes continuam 404, sem fallback HTML. O CSP permite scripts/requests somente da própria origem, sem `unsafe-eval` ou scripts inline. `style-src 'unsafe-inline'` é uma compatibilidade temporária com larguras dinâmicas dos gráficos F2; deve ser removida quando esses estilos forem convertidos em classes ou outra estratégia CSP. A inicialização de tema é um arquivo externo.
+### Chaves de sessão (Data Protection)
 
-O bootstrap cria exatamente um administrador com senha inicial obrigatória e uma única oportunidade de aprovar seu primeiro dispositivo. Tentativas posteriores do comando são recusadas. Cada novo navegador recebe uma credencial aleatória em cookie HttpOnly; o banco armazena apenas SHA-256 dessa credencial. O dispositivo fica pendente até aprovação. Dispositivo revogado não é reativado por login nem pela rota de aprovação: deve haver novo pareamento pendente.
+As chaves protegem os cookies de sessão. Perdê-las invalida todas as sessões.
 
-Se o administrador perder seu navegador aprovado, ele pode entrar em um novo navegador, mantendo-o pendente. Um operador com acesso local ao servidor informa o ID pendente e executa explicitamente:
+- **`FileSystem`:** guarde as chaves em um diretório com permissão `0700`, acessível só ao usuário da API, e não o apague ao reiniciar.
+- **`Postgres`:** o XML das chaves fica na tabela `DataProtectionKeys`, criptografado com o certificado informado. A chave privada é carregada em memória e nada é gravado em disco. Certificado ausente, inválido ou sem chave privada impede a inicialização. Faça cópias protegidas do banco, do certificado e da senha.
+
+### Proxy reverso
+
+Com `ForwardedHeaders__Enabled=true`, a API só confia nos proxies listados em `KnownProxies` ou `KnownNetworks`, além dos padrões locais do ASP.NET Core. Os dois cabeçalhos precisam ter a mesma quantidade de valores. Listas vazias, CIDR irrestrito e `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` são recusados.
+
+## Autenticação e dispositivos
+
+1. O administrador inicial é criado pelo `bootstrap`, com senha temporária. A senha nova precisa ter de 7 a 128 caracteres, com maiúscula, minúscula, número e símbolo.
+2. Cada navegador novo recebe uma credencial aleatória em cookie HttpOnly. O banco guarda apenas o SHA-256 dessa credencial.
+3. O dispositivo fica **pendente** até um administrador aprovar. O primeiro navegador do administrador inicial é aprovado uma única vez pelo `bootstrap`.
+4. Um dispositivo revogado não volta por login nem pela rota de aprovação. É preciso um novo pareamento, que também fica pendente.
+
+### Recuperar o acesso do administrador
+
+Se o administrador perder seu navegador aprovado, ele entra por um navegador novo, que fica pendente. Quem tem acesso local ao servidor aprova esse dispositivo informando o ID:
 
 ```sh
-Device__Id='<ID do dispositivo pendente do administrador>' node scripts/api.mjs approve-device
+Device__Id='<ID do dispositivo pendente>' node scripts/api.mjs approve-device
 ```
 
-Esse comando aprova somente um dispositivo pendente de administrador ativo e registra auditoria. Não reabre o bootstrap nem aceita um dispositivo já revogado. O ID pode ser lido por quem opera o banco ou na sessão pendente retornada pela API, sem copiar cookies. Nenhuma senha é argumento de CLI.
+O comando aprova só um dispositivo pendente de administrador ativo, registra auditoria e não reabre o `bootstrap`. Nenhuma senha é passada como argumento.
 
-## Segurança da API
+## Segurança
 
-Todos os POST/PUT/DELETE/PATCH exigem antiforgery ASP.NET Core, inclusive login. Primeiro obtenha `/api/auth/csrf`; envie o `token` em `X-CSRF-Token`, junto aos cookies de mesma origem. Atualize o token após login, logout ou mudança de identidade. Erros previstos retornam `{ "message": "..." }`; credenciais e corpos não são registrados.
+**Requisições**
 
-O cookie `lava.auth` é HttpOnly e SameSite Strict. Optar por lembrar cria expiração absoluta de 30 dias; sem optar, o cookie não tem atributo Expires e o servidor limita a sessão a 12 horas. Não há renovação deslizante. A cada pedido autenticado, o servidor consulta sessão, expiração, usuário ativo, SecurityStamp, cargo Identity e dispositivo/credencial no PostgreSQL. Nenhum cargo vem do cliente. O estado pending continua visível em `/auth/me`, sem acesso administrativo.
+- Todo POST, PUT, PATCH e DELETE exige token antiforgery, inclusive o login. Obtenha o token em `GET /api/auth/csrf`, envie-o no cabeçalho `X-CSRF-Token` e renove-o após login, logout ou mudança de identidade.
+- Erros previstos retornam `{ "message": "..." }`. Senhas e corpos de requisição não são registrados.
+- Limites por processo e por IP: 20 tentativas de login a cada 15 minutos e 240 requisições por minuto na API. Esses contadores reiniciam com o processo.
 
-Trocar senha revoga todas as sessões e emite uma nova para o pedido atual, conservando expiração e opção de lembrar. Não aprova dispositivo pendente. Alterar cargo/ativação, redefinir senha ou revogar dispositivo invalida sessões anteriores. Ações administrativas exigem cargo admin, dispositivo aprovado, senha inicial trocada e confirmação da senha atual; a própria conta não pode ser desativada/rebaixada e o último administrador ativo é preservado. PostgreSQL advisory locks de transação serializam bootstrap, inscrição inicial e alterações administrativas.
+**Sessões**
 
-Identity aplica hash de senha e lockout de 15 minutos após 5 falhas. O servidor também limita login a 20 pedidos por IP/15 minutos e API a 240 pedidos por IP/minuto, por processo. Contadores de lockout são duráveis; os limitadores de tráfego reiniciam com o processo. Cookies usam o keyring persistente; sessões, revogações, dispositivos e auditoria ficam no banco. Auditoria registra ações e IDs, sem senhas ou credenciais de dispositivo.
+- O cookie `lava.auth` é HttpOnly e SameSite Strict.
+- Com "Manter conectado", a sessão expira em 30 dias. Sem a opção, o cookie é de sessão e o servidor limita o acesso a 12 horas. Não há renovação deslizante.
+- A cada requisição autenticada o servidor consulta no PostgreSQL a sessão, a expiração, o usuário ativo, o `SecurityStamp`, o cargo e o dispositivo. Nenhum cargo vem do cliente.
+- Trocar a senha revoga todas as sessões e abre uma nova para a requisição atual. Alterar cargo ou ativação, redefinir senha e revogar dispositivo também invalidam as sessões anteriores.
 
-## Testes e manutenção
+**Contas**
+
+- Identity aplica hash de senha e bloqueia a conta por 15 minutos após 5 falhas.
+- Ações administrativas exigem cargo de administrador, dispositivo aprovado, senha inicial já trocada e confirmação da senha atual.
+- A própria conta não pode ser desativada nem rebaixada, e o último administrador ativo é sempre preservado. Locks transacionais do PostgreSQL serializam essas alterações.
+- A auditoria registra ações e IDs, sem senhas nem credenciais de dispositivo.
+
+## Publicação em produção
+
+- A API serve o build React (`wwwroot/index.html`) na mesma origem. URLs `/api` e arquivos inexistentes retornam 404, sem fallback para HTML.
+- O CSP permite scripts e requisições apenas da própria origem, sem `unsafe-eval` e sem scripts inline. `style-src 'unsafe-inline'` permanece temporariamente por causa das larguras dinâmicas dos gráficos.
+- Em produção, somente `GET /api/health` aceita HTTP, para a sonda interna, e retorna um status mínimo.
+- Com `Deployment__InitializeDatabase=true`, a API aplica as migrations ao iniciar e cria o primeiro administrador, com as mesmas validações do `bootstrap`. Em um banco que já tem administrador, os segredos `Bootstrap__*` não são usados e nada é alterado. Sem a variável, o servidor não migra nem cria conta.
+- Para um schema privado (`Search Path=lava_jato`), crie o schema com permissões restritas antes das migrations. O script está em `infra/supabase/private-schema.sql`.
+- Em Supabase, desative a Data API: o navegador usa apenas esta API.
+
+O `Dockerfile` e o `render.yaml` na raiz preparam a publicação no Render. As variáveis secretas são preenchidas no painel do provedor.
+
+## Manutenção
 
 ```sh
-node scripts/api.mjs test --no-restore
-dotnet restore server.Tests/LavaJato.Api.Tests.csproj --locked-mode
+dotnet restore server/LavaJato.Api.csproj --locked-mode
 dotnet build server/LavaJato.Api.csproj --no-restore
 dotnet tool restore
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project server
 ```
 
-Use o binário instalado de `dotnet` se não estiver no PATH; `api.mjs` já o encontra. Para comandos EF, exporte a configuração por um carregador dotenv equivalente e defina `DOTNET_ROOT` para a instalação do SDK quando necessário. As versões e dependências transitivas estão fixadas nos `packages.lock.json`; ferramenta EF está em `.config/dotnet-tools.json`.
-
-Os testes usam WebApplicationFactory e PostgreSQL real, sem SQLite/InMemory. Exigem banco com nome terminado em `_test` e criam/removem somente schemas aleatórios próprios. Cada fixture tem keyring isolado e TimeProvider controlado; a reinicialização usa o mesmo schema/keyring para validar cookies duráveis. A suíte também cobre keyring PostgreSQL criptografado sem disco, schema privado incluindo histórico EF, bootstrap no startup, IPs/CIDRs de proxy confiável, rejeição de headers de origem desconhecida, CSP e frontend/404 API. O usuário de teste precisa criar e remover schemas nesse banco. Não aponte a suíte ao banco principal.
-
-A migration `20261029133518_PersistEncryptedDataProtectionKeys` é aditiva e cria somente `DataProtectionKeys`.
-
-A suíte cobre migrations, bootstrap único, hash, CSRF, cookies, expiração/reinício, logout, lockout, cargos, funcionários, troca/redefinição de senha, aprovação/revogação e acesso direto à API.
-
-Versões estáveis verificadas em 27/10/2026: [Identity EF 10.0.14](https://www.nuget.org/packages/Microsoft.AspNetCore.Identity.EntityFrameworkCore/10.0.14), [EF Design 10.0.14](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Design/10.0.14), [Npgsql EF 10.0.3](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.3), [MVC Testing 10.0.14](https://www.nuget.org/packages/Microsoft.AspNetCore.Mvc.Testing/10.0.14), [xUnit v3 3.2.2](https://www.nuget.org/packages/xunit.v3/3.2.2), [Test SDK 18.11.0](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.11.0) e [runner 4.0.1](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.1).
+- As versões dos pacotes estão fixadas em `packages.lock.json`. A ferramenta do EF está em `.config/dotnet-tools.json`.
+- A migration `PersistEncryptedDataProtectionKeys` é aditiva e cria apenas a tabela `DataProtectionKeys`.
+- Para comandos do EF, exporte a configuração por um carregador dotenv equivalente ao do `api.mjs` e defina `DOTNET_ROOT` quando necessário.

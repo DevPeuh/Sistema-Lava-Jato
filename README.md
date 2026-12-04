@@ -8,9 +8,9 @@ Sistema web de gestão para lava-jato: abertura de atendimentos, pátio de lavag
 
 | Pátio | Nova lavagem |
 | --- | --- |
-| ![Pátio com as lavagens aguardando, em andamento e prontas](docs/screenshots/patio.png) | ![Abertura de uma nova lavagem em três etapas](docs/screenshots/nova-lavagem.png) |
+| ![Pátio com as lavagens aguardando, em andamento e prontas](screenshots/patio.png) | ![Abertura de uma nova lavagem em três etapas](screenshots/nova-lavagem.png) |
 
-![Dashboard operacional com faturamento, recebido e a receber](docs/screenshots/dashboard.png)
+![Dashboard operacional com faturamento, recebido e a receber](screenshots/dashboard.png)
 
 
 ## Funcionalidades
@@ -37,11 +37,10 @@ Sistema web de gestão para lava-jato: abertura de atendimentos, pátio de lavag
 
 ```text
 server/        API ASP.NET Core (autenticação, administração, migrations)
-server.Tests/  Testes de integração da API com PostgreSQL real
 web/           Aplicação React
 scripts/       Scripts Node para configurar, migrar e iniciar a API local
-infra/         Scripts SQL de apoio (banco local e schema privado do Supabase)
-docs/          ADR, guia de publicação e direção de design
+infra/         Scripts SQL (bancos locais de desenvolvimento e schema privado do Supabase)
+screenshots/   Capturas de tela usadas neste README
 ```
 
 ## Como executar localmente
@@ -90,13 +89,11 @@ Abra **http://127.0.0.1:5173/**. A API escuta em `127.0.0.1:5080` e o banco em `
 
 Detalhes de segurança, configuração de produção e recuperação do acesso estão no [README da API](server/README.md). O fluxo das telas e as regras dos valores financeiros estão no [README do frontend](web/README.md).
 
-## Testes
+## Testes do frontend
+
+Dentro de `web/`:
 
 ```sh
-# API (usa um PostgreSQL de teste separado)
-node scripts/api.mjs test --no-restore
-
-# Frontend, a partir de web/
 npm test
 npm run test:coverage
 npm run build
@@ -119,11 +116,17 @@ flowchart TD
 
 ## Arquitetura e impressão
 
-A arquitetura prevista é híbrida: aplicação e banco online, com um agente local autenticado no Windows para imprimir comandas e comprovantes não fiscais em impressora térmica. A decisão está registrada na [ADR-0001](docs/adr/0001-arquitetura-hibrida.md). O agente de impressão ainda não foi implementado.
+A arquitetura prevista é híbrida: aplicação e banco online, com um agente local autenticado no Windows para imprimir comandas e comprovantes não fiscais em impressora térmica. O agente de impressão ainda não foi implementado.
 
 ## Publicação
 
-O projeto tem `Dockerfile` e `render.yaml` preparados para **Render + Supabase** (planos gratuitos). O passo a passo está em [docs/deployment/render-supabase.md](docs/deployment/render-supabase.md). Segredos são definidos no painel do provedor e nunca ficam no repositório.
+O projeto tem `Dockerfile` e `render.yaml` preparados para **Render + Supabase** (planos gratuitos), ainda sem publicação. Resumo:
+
+1. No Supabase, crie o projeto, **desative a Data API** e execute `infra/supabase/private-schema.sql` para criar o schema privado `lava_jato`.
+2. No Render, crie um Web Service Docker a partir deste repositório. O `render.yaml` define o health check `/api/health` e a porta 8080.
+3. Preencha no painel do Render as variáveis marcadas como secretas no `render.yaml`: conexão do banco, certificado de proteção de dados e dados do primeiro administrador. Use `node scripts/prepare-deploy-certificate.mjs` para gerar o certificado.
+
+Segredos ficam apenas no painel do provedor, nunca no repositório. As variáveis da API estão descritas no [README da API](server/README.md).
 
 ## Próximos passos
 
@@ -136,6 +139,3 @@ O projeto tem `Dockerfile` e `render.yaml` preparados para **Render + Supabase**
 
 - [API: login, sessões, funcionários e configuração](server/README.md)
 - [Frontend: execução, fluxo e limites](web/README.md)
-- [Direção visual e mapa de telas](docs/design/DESIGN.md)
-- [ADR-0001: arquitetura híbrida](docs/adr/0001-arquitetura-hibrida.md)
-- [Guia de publicação](docs/deployment/render-supabase.md)

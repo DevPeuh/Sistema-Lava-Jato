@@ -28,3 +28,7 @@ gan-harness/
 plans/
 experiments/
 **/evidence/
+
+# Mantidos apenas no computador local
+docs/
+server.Tests/
