@@ -32,3 +32,5 @@ experiments/
 # Mantidos apenas no computador local
 docs/
 server.Tests/
+infra/
+screenshots/

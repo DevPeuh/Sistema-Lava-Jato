@@ -4,15 +4,6 @@ Sistema web de gestão para lava-jato: abertura de atendimentos, pátio de lavag
 
 > **Estado do projeto:** em desenvolvimento. Login, contas, cargos, dispositivos e sessões já usam API real com PostgreSQL. Pátio, lavagens, cadastros operacionais e financeiro ainda usam dados fictícios em memória, que reiniciam ao recarregar a página. Não há impressora real conectada nem processamento de pagamentos.
 
-## Telas
-
-| Pátio | Nova lavagem |
-| --- | --- |
-| ![Pátio com as lavagens aguardando, em andamento e prontas](screenshots/patio.png) | ![Abertura de uma nova lavagem em três etapas](screenshots/nova-lavagem.png) |
-
-![Dashboard operacional com faturamento, recebido e a receber](screenshots/dashboard.png)
-
-
 ## Funcionalidades
 
 - **Autenticação real:** ASP.NET Core Identity, cookies HttpOnly, proteção CSRF, bloqueio após tentativas falhas e sessão de 12 horas ou 30 dias (opção "Manter conectado").
@@ -39,8 +30,6 @@ Sistema web de gestão para lava-jato: abertura de atendimentos, pátio de lavag
 server/        API ASP.NET Core (autenticação, administração, migrations)
 web/           Aplicação React
 scripts/       Scripts Node para configurar, migrar e iniciar a API local
-infra/         Scripts SQL (bancos locais de desenvolvimento e schema privado do Supabase)
-screenshots/   Capturas de tela usadas neste README
 ```
 
 ## Como executar localmente
@@ -122,7 +111,7 @@ A arquitetura prevista é híbrida: aplicação e banco online, com um agente lo
 
 O projeto tem `Dockerfile` e `render.yaml` preparados para **Render + Supabase** (planos gratuitos), ainda sem publicação. Resumo:
 
-1. No Supabase, crie o projeto, **desative a Data API** e execute `infra/supabase/private-schema.sql` para criar o schema privado `lava_jato`.
+1. No Supabase, crie o projeto, **desative a Data API** e crie o schema privado `lava_jato` sem acesso para os papéis públicos do Supabase. O SQL está no [README da API](server/README.md#publicação-em-produção).
 2. No Render, crie um Web Service Docker a partir deste repositório. O `render.yaml` define o health check `/api/health` e a porta 8080.
 3. Preencha no painel do Render as variáveis marcadas como secretas no `render.yaml`: conexão do banco, certificado de proteção de dados e dados do primeiro administrador. Use `node scripts/prepare-deploy-certificate.mjs` para gerar o certificado.
 

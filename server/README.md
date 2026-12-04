@@ -111,7 +111,18 @@ O comando aprova só um dispositivo pendente de administrador ativo, registra au
 - O CSP permite scripts e requisições apenas da própria origem, sem `unsafe-eval` e sem scripts inline. `style-src 'unsafe-inline'` permanece temporariamente por causa das larguras dinâmicas dos gráficos.
 - Em produção, somente `GET /api/health` aceita HTTP, para a sonda interna, e retorna um status mínimo.
 - Com `Deployment__InitializeDatabase=true`, a API aplica as migrations ao iniciar e cria o primeiro administrador, com as mesmas validações do `bootstrap`. Em um banco que já tem administrador, os segredos `Bootstrap__*` não são usados e nada é alterado. Sem a variável, o servidor não migra nem cria conta.
-- Para um schema privado (`Search Path=lava_jato`), crie o schema com permissões restritas antes das migrations. O script está em `infra/supabase/private-schema.sql`.
+- Para um schema privado (`Search Path=lava_jato`), crie o schema com permissões restritas antes das migrations:
+
+```sql
+CREATE SCHEMA IF NOT EXISTS lava_jato;
+REVOKE ALL ON SCHEMA lava_jato FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA lava_jato
+  REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA lava_jato
+  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
+```
+
+Não adicione `lava_jato` aos schemas expostos do Supabase.
 - Em Supabase, desative a Data API: o navegador usa apenas esta API.
 
 O `Dockerfile` e o `render.yaml` na raiz preparam a publicação no Render. As variáveis secretas são preenchidas no painel do provedor.
