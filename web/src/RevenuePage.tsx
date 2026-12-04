@@ -1,0 +1,9 @@
+import { selectFinancialData } from './finance';
+import { money } from './model';
+import { displayDate, Empty, FinancialCards, PageHeading, PeriodFilter, usePeriod } from './management-ui';
+import type { ManagementPageProps } from './management-ui';
+
+export function RevenuePage({ snapshot, onOpenWash }: ManagementPageProps) {
+  const { range, periodProps } = usePeriod(); const data = selectFinancialData(snapshot, range);
+  return <div className="management-page"><PageHeading title="Faturamento" text="Acompanhe o valor dos serviços concluídos e os recebimentos da operação." /><PeriodFilter {...periodProps} /><FinancialCards {...data} /><section className="mg-panel"><h2>Lavagens concluídas no período</h2><p className="mg-hint">O faturamento usa a data de conclusão; o recebido usa a data do recebimento. A receber consulta todo o histórico de pagamentos.</p>{data.completed.length ? <div className="mg-table-scroll"><table className="mg-table"><thead><tr><th>Veículo</th><th>Conclusão</th><th>Serviços</th><th>Valor</th><th>Recebimento</th><th>Ação</th></tr></thead><tbody>{data.completed.map((order) => <tr key={order.id}><td data-label="Veículo"><strong>{order.plate}</strong><span className="mg-subtext">{order.model}</span></td><td data-label="Conclusão">{displayDate(order.completedAt!)}</td><td data-label="Serviços">{order.services.map((service) => service.name).join(', ')}</td><td data-label="Valor">{money(order.services.reduce((total, service) => total + service.priceCents, 0))}</td><td data-label="Recebimento"><span className="mg-badge">{snapshot.management.payments.some((payment) => payment.washId === order.id) ? 'Recebido' : 'A receber'}</span></td><td data-label="Ação"><button className="mg-button mg-quiet" aria-label={`Ver lavagem ${order.plate}`} onClick={() => onOpenWash(order.id)}>Ver lavagem</button></td></tr>)}</tbody></table></div> : <Empty>Nenhuma lavagem concluída neste período.</Empty>}</section></div>;
+}

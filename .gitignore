@@ -1,0 +1,30 @@
+# Dependências, builds e artefatos locais
+node_modules/
+**/bin/
+**/obj/
+**/dist/
+*.tsbuildinfo
+**/coverage/
+**/artifacts/
+**/test-results/
+**/playwright-report/
+
+# Configuração privada e arquivos locais
+.env
+.env.*
+!.env.example
+.local/
+**/.local/
+**/secrets.json
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Material interno de desenvolvimento (evidências, planos e experimentos)
+docs/validation/
+docs/discovery/
+gan-harness/
+plans/
+experiments/
+**/evidence/

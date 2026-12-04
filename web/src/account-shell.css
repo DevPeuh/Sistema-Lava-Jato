@@ -1,0 +1,11 @@
+.account-identity { display:flex; flex-direction:column; min-width:0; max-width:250px; line-height:1.4; }
+.account-identity strong { overflow-wrap:anywhere; font-size:14px; }
+.account-identity span { color:var(--muted); font-size:13px; }
+.account-logout { min-height:44px; }
+@media (max-width:700px) {
+  .topbar:has(.account-identity) { display:flex; min-height:88px; padding:14px 18px; }
+  .topbar:has(.account-identity) .workspace-name { display:none; }
+  .topbar:has(.account-identity) .profile-controls { display:flex; width:100%; align-items:center; gap:12px; }
+  .topbar:has(.account-identity) .account-identity { flex:1; max-width:none; }
+  .topbar:has(.account-identity) .theme-toggle { position:static; flex-shrink:0; }
+}

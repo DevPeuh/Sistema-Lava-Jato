@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lava-jato — paleta e componentes</title>
+<style>
+:root{font-family:"Segoe UI",system-ui,sans-serif;color:#172b32;background:#f5f7f4;line-height:1.5;--primary:#0f5b55;--muted:#52636b;--border:#dce3df}
+*{box-sizing:border-box}body{max-width:960px;margin:auto;padding:24px}h1{font-size:28px}h2{font-size:20px}p{color:var(--muted)}header{border-bottom:1px solid var(--border);padding-bottom:16px}.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}.swatch{background:white;border:1px solid var(--border);padding:12px;border-radius:8px}.sample{height:40px;border-radius:4px;margin-bottom:8px}.canvas{background:#f5f7f4;border:1px solid var(--border)}.primary{background:#0f5b55}.text{background:#172b32}.waiting{background:#fff1d6;color:#8a5300}.washing{background:#eff4ff;color:#1d4ed8}.ready{background:#e9f5ed;color:#1e6b45}.error{background:#fef3f2;color:#b42318}.demo{margin-block:24px;background:white;border:1px solid var(--border);border-radius:12px;padding:24px;max-width:440px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.plate{font-family:ui-monospace,monospace;font-size:22px;font-weight:700;letter-spacing:1px}.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:14px;font-weight:600}label{display:block;font-weight:600;margin-top:16px}select,button{font:inherit;min-height:44px;border-radius:8px;padding:10px 16px}select{width:100%;background:white;border:1px solid var(--muted);color:inherit;margin-block:8px 16px}button{border:0;background:var(--primary);color:white;font-weight:600;cursor:pointer}:focus-visible{outline:3px solid var(--primary);outline-offset:3px}button:focus-visible{outline-offset:4px}.notice{padding:12px 16px;border-left:4px solid var(--primary);background:white}code{font-size:14px}small{color:var(--muted)}@media(max-width:480px){body{padding:16px}.demo{padding:16px}}
+</style>
+<header>
+  <small>SISTEMA DE LAVA-JATO · REFERÊNCIA DE DESIGN</small>
+  <h1>Uma interface para a rotina do pátio</h1>
+  <p>Paleta e componentes da primeira fatia. Esta página é uma referência visual, sem dados reais ou operação de lavagem.</p>
+</header>
+<main>
+<h2>Paleta</h2>
+<div class="swatches">
+ <div class="swatch"><div class="sample canvas"></div>Fundo<br><code>#F5F7F4</code></div>
+ <div class="swatch"><div class="sample primary"></div>Ação principal<br><code>#0F5B55</code></div>
+ <div class="swatch"><div class="sample text"></div>Texto principal<br><code>#172B32</code></div>
+ <div class="swatch"><div class="sample waiting"></div>Aguardando<br><code>#FFF1D6</code></div>
+ <div class="swatch"><div class="sample washing"></div>Em lavagem<br><code>#EFF4FF</code></div>
+ <div class="swatch"><div class="sample ready"></div>Pronto<br><code>#E9F5ED</code></div>
+</div>
+<h2>Card e situações</h2>
+<label for="state">Experimentar situação</label>
+<select id="state"><option value="waiting">Aguardando</option><option value="washing">Em lavagem</option><option value="ready">Pronto</option></select>
+<article class="demo" aria-label="Exemplo de card de lavagem">
+ <div class="row"><span class="plate">ABC1D23</span><span id="badge" class="badge waiting">Aguardando</span></div>
+ <h3>Veículo fictício · Prata</h3>
+ <p>Lavagem completa · OS de demonstração</p>
+ <p id="description">Entrada registrada; aguardando início.</p>
+ <button id="action" type="button">Iniciar lavagem</button>
+</article>
+<p id="feedback" role="status" aria-live="polite"></p>
+<h2>Erro com caminho de recuperação</h2>
+<p class="notice error">Não foi possível atualizar o pátio. Os dados já exibidos podem estar desatualizados; tente novamente.</p>
+<p>Tipografia de sistema, campos de 16 px e controles de pelo menos 44 px. No celular, cards em lista; no computador, colunas por situação. Foco visível por teclado e estado identificado por texto.</p>
+</main>
+<script>
+const states={waiting:{label:'Aguardando',description:'Entrada registrada; aguardando início.',action:'Iniciar lavagem'},washing:{label:'Em lavagem',description:'Serviço em andamento com lavador identificado.',action:'Concluir lavagem'},ready:{label:'Pronto',description:'Serviço concluído. Pagamento e impressão têm estados separados.',action:'Ver detalhes'}};
+const select=document.getElementById('state');
+select.addEventListener('change',()=>{const state=states[select.value];const badge=document.getElementById('badge');badge.className='badge '+select.value;badge.textContent=state.label;document.getElementById('description').textContent=state.description;document.getElementById('action').textContent=state.action;document.getElementById('feedback').textContent='Exemplo visual: '+state.label;});
+document.getElementById('action').addEventListener('click',()=>{document.getElementById('feedback').textContent='Esta é uma referência de componente; nenhuma lavagem foi alterada.';});
+</script>
+</html>

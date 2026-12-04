@@ -1,0 +1,36 @@
+# Exige preencher os valores secretos no painel. Não inclui banco pago no Render.
+services:
+  - type: web
+    name: sistema-lava-jato
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_HTTP_PORTS
+        value: '8080'
+      - key: AllowedHosts
+        sync: false
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: DataProtection__Provider
+        value: Postgres
+      - key: DataProtection__CertificateBase64
+        sync: false
+      - key: DataProtection__CertificatePassword
+        sync: false
+      - key: ForwardedHeaders__Enabled
+        value: 'true'
+      - key: ForwardedHeaders__KnownNetworks__0
+        sync: false
+      - key: Deployment__InitializeDatabase
+        value: 'true'
+      - key: Bootstrap__Email
+        sync: false
+      - key: Bootstrap__Name
+        sync: false
+      - key: Bootstrap__Password
+        sync: false
